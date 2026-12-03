@@ -120,117 +120,39 @@ Vì chỉ số dùng `ln(x + 1)`, nên huấn luyện trên `log1p(unit_sales)` 
 Mỗi file nhỏ, một trách nhiệm, chia theo thư mục từng mối quan tâm (data / features / models / xai / llm...):
 
 ```
-favorita-forecasting-xai-llm/
-├── README.md
-├── pyproject.toml                  # hoặc requirements.txt
-├── .gitignore                      # bỏ data/, models/, .env
-├── .env.example                    # khoá API LLM (không commit khoá thật)
-│
+sales-forecasting-xai-llm/
 ├── configs/
-│   ├── data.yaml                   # đường dẫn, khoảng ngày, bộ lọc store/item
-│   ├── preprocessing.yaml          # quy tắc xử lý âm, thiếu, điền 0
-│   ├── features.yaml               # danh sách lag, cửa sổ rolling, nhóm biến
-│   ├── model.yaml                  # tham số LightGBM, số horizon
-│   ├── validation.yaml             # mốc cắt các fold
-│   ├── xai.yaml                    # số mẫu giải thích, nhóm biến, top-k
-│   └── llm.yaml                    # model, nhiệt độ, ngôn ngữ, prompt version
-│
-├── data/                           # KHÔNG commit
-│   ├── raw/                        # CSV gốc từ Kaggle
-│   ├── interim/                    # Parquet sau khi đọc theo chunk, đã lọc
-│   ├── processed/                  # bảng sạch, bảng đặc trưng
-│   └── external/                   # dữ liệu ngoài (nếu có)
-│
+│   ├── config.yaml              # 1 file config duy nhất
+│   └── favorita.mplstyle        # style Matplotlib dùng chung, không cần code
+├── data/{raw,interim,processed,external}/
 ├── notebooks/
-├── 01_eda.ipynb                 # gồm cả phần kiểm tra tổng quan dữ liệu sau ingest
-├── 02_preprocessing.ipynb       # làm sạch + tạo lưới + (xem ghi chú bên dưới)
-├── 03_model_training.ipynb      # baseline + LightGBM + tuning
-├── 04_evaluation.ipynb          # NWRMSLE theo fold, theo phân khúc, phần dư
-├── 05_explainability.ipynb      # SHAP toàn cục + cục bộ + what-if
-├── 06_llm_explanation.ipynb     # facts JSON → narrator → validator → đánh giá
-└── 07_end_to_end_demo.ipynb     # (tuỳ chọn) chọn store/item/date → dự báo + giải thích
-│
+│   ├── 01_eda.ipynb
+│   ├── 02_preprocessing.ipynb
+│   ├── 03_model_training.ipynb      # chia fold + baseline + LightGBM
+│   ├── 04_evaluation.ipynb
+│   ├── 05_explainability.ipynb      # SHAP
+│   ├── 06_llm_explanation.ipynb
+│   └── 07_end_to_end_demo.ipynb
 ├── src/favorita/
-│   ├── config/
-│   │   └── loader.py               # đọc YAML → object cấu hình
 │   ├── data/
-│   │   ├── schema.py               # dtype, tên cột chuẩn cho từng file
-│   │   ├── ingest.py               # CSV → Parquet theo chunk
-│   │   ├── subset.py               # lọc khoảng ngày, store, item
-│   │   └── load.py                 # hàm đọc Parquet đã chuẩn hoá
-│   ├── eda/
-│   │   ├── summary.py              # thống kê mô tả, kiểm tra chất lượng
-│   │   ├── time_patterns.py        # xu hướng, mùa vụ, tuần/tháng
-│   │   ├── promo_analysis.py
-│   │   ├── calendar_analysis.py
-│   │   └── external_analysis.py    # dầu, transactions
-│   ├── preprocessing/
-│   │   ├── returns.py              # xử lý giá trị âm
-│   │   ├── missing_promo.py        # xử lý onpromotion thiếu
-│   │   ├── densify.py              # tạo lưới (store,item,date), điền 0
-│   │   ├── oil.py                  # nội suy giá dầu
-│   │   └── holidays.py             # chuẩn hoá holiday, xử lý transferred
+│   │   ├── schema.py            # dtype các file
+│   │   ├── ingest.py            # CSV → Parquet (chạy như script)
+│   │   └── preprocess.py        # làm sạch + lưới (dùng lại khi dự báo)
 │   ├── features/
-│   │   ├── target.py               # log1p, tạo nhãn theo horizon
-│   │   ├── lags.py                 # lag theo (store,item)
-│   │   ├── rolling.py              # trung bình/độ lệch chuẩn cuộn
-│   │   ├── calendar.py             # thứ, ngày trong tháng, ngày lương
-│   │   ├── promo.py                # onpromotion hiện tại, tổng 7/14 ngày
-│   │   ├── holiday_flags.py
-│   │   ├── static_meta.py          # store/item metadata, encoding
-│   │   ├── macro.py                # dầu (lag), transactions (lag)
-│   │   ├── groups.py               # ánh xạ feature → nhóm (cho SHAP theo nhóm)
-│   │   └── assemble.py             # ghép toàn bộ bảng đặc trưng
-│   ├── validation/
-│   │   └── splits.py               # tạo fold theo thời gian
-│   ├── models/
-│   │   ├── baselines.py            # naive, seasonal naive, moving average
-│   │   ├── lgbm_trainer.py
-│   │   ├── tuning.py               # Optuna
-│   │   └── io.py                   # lưu/nạp mô hình
-│   ├── evaluation/
-│   │   ├── metrics.py              # NWRMSLE và các chỉ số phụ
-│   │   ├── segment_report.py       # lỗi theo family/store/ngày
-│   │   └── backtest.py
-│   ├── xai/
-│   │   ├── shap_global.py          # mean|SHAP|, beeswarm
-│   │   ├── shap_local.py           # giải thích từng dự báo
-│   │   ├── grouped.py              # gộp SHAP theo nhóm biến
-│   │   ├── what_if.py              # đổi onpromotion 0→1 rồi dự báo lại
-│   │   ├── stability.py            # so sánh SHAP giữa các fold
-│   │   └── facts_builder.py        # xuất "facts JSON" cho LLM
-│   ├── llm/
-│   │   ├── schemas.py              # Pydantic: facts, explanation
-│   │   ├── prompts/                # file prompt tách riêng, có version
-│   │   │   ├── narrator_vi.md
-│   │   │   └── judge_vi.md
-│   │   ├── narrator.py             # chuỗi LangChain: facts → giải thích
-│   │   ├── validators.py           # kiểm tra số, dấu, tên biến
-│   │   ├── judge.py                # LLM-as-judge (tuỳ chọn)
-│   │   ├── event_context.py        # lấy text sự kiện từ holidays_events
-│   │   └── agent.py                # (tuỳ chọn) LangGraph agent hỏi-đáp
-│   ├── viz/
-│   │   ├── style.py                # rcParams dùng chung
-│   │   ├── eda_plots.py
-│   │   └── model_plots.py
-│   └── pipelines/
-│       ├── run_ingest.py
-│       ├── run_features.py
-│       ├── run_train.py
-│       ├── run_xai.py
-│       └── run_explain.py
-│
-├── reports/
-│   ├── figures/                    # PNG xuất từ Matplotlib
-│   ├── tables/                     # CSV kết quả
-│   └── explanations/               # JSON + văn bản LLM sinh ra
-│
-├── models/                         # file mô hình đã huấn luyện (không commit)
+│   │   ├── calendar.py
+│   │   ├── lags_rolling.py
+│   │   ├── promo_holiday.py
+│   │   └── assemble.py
+│   ├── evaluation/metrics.py    # NWRMSLE
+│   ├── xai/facts_builder.py
+│   └── llm/
+│       ├── schemas.py           # Pydantic
+│       ├── narrator.py
+│       ├── validators.py
+│       └── prompts/narrator_vi.md
+├── reports/{figures,tables,explanations}/
+├── models/
 └── tests/
-    ├── test_metrics.py             # NWRMSLE đúng với ví dụ tay
-    ├── test_features_leakage.py    # kiểm tra không rò rỉ tương lai
-    ├── test_facts_builder.py
-    └── test_validators.py
 ```
 
 **Quy ước:** notebook chỉ gọi hàm từ `src/`; mọi tham số lấy từ `configs/`; mọi file đầu ra ghi vào `data/processed`, `reports/` hoặc `models/`.
