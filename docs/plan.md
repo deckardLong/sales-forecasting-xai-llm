@@ -141,13 +141,14 @@ favorita-forecasting-xai-llm/
 │   ├── processed/                  # bảng sạch, bảng đặc trưng
 │   └── external/                   # dữ liệu ngoài (nếu có)
 │
-├── notebooks/                      # chỉ để khám phá, logic thật nằm trong src/
-│   ├── 01_data_overview.ipynb
-│   ├── 02_eda_sales.ipynb
-│   ├── 03_eda_promo_calendar.ipynb
-│   ├── 04_eda_external_oil_transactions.ipynb
-│   ├── 05_baseline_and_errors.ipynb
-│   └── 06_xai_exploration.ipynb
+├── notebooks/
+├── 01_eda.ipynb                 # gồm cả phần kiểm tra tổng quan dữ liệu sau ingest
+├── 02_preprocessing.ipynb       # làm sạch + tạo lưới + (xem ghi chú bên dưới)
+├── 03_model_training.ipynb      # baseline + LightGBM + tuning
+├── 04_evaluation.ipynb          # NWRMSLE theo fold, theo phân khúc, phần dư
+├── 05_explainability.ipynb      # SHAP toàn cục + cục bộ + what-if
+├── 06_llm_explanation.ipynb     # facts JSON → narrator → validator → đánh giá
+└── 07_end_to_end_demo.ipynb     # (tuỳ chọn) chọn store/item/date → dự báo + giải thích
 │
 ├── src/favorita/
 │   ├── config/
