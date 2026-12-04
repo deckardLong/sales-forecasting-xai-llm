@@ -1,0 +1,14 @@
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  figures: data/figures 
+
+ingest:
+  start_date: "2016-01-01"
+  end_date: null
+  chunksize: 5000000
+
+validation:
+  horizon: 16
+  fold_cutoffs: ["2017-07-30", "2017-07-23", "2017-07-16"]

@@ -1,0 +1,9 @@
+figure.figsize: 10, 4
+figure.dpi: 110
+savefig.dpi: 150
+savefig.bbox: tight
+axes.grid: True
+grid.alpha: 0.25
+axes.spines.top: False
+axes.spines.right: False
+font.size: 10
